@@ -1,7 +1,6 @@
 """Load demo data. Safe to run again: it does nothing if users already exist."""
 
 import asyncio
-from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -10,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.domain.enums import Category, Role
-from app.domain.fiscal_year import fiscal_year
+from app.domain.fiscal_year import current_fiscal_year
 from app.models import Budget, Department, Supplier, SupplierQuote, User
 from app.security import hash_password
 
@@ -90,7 +89,7 @@ def _add_users(db: AsyncSession, departments: dict[str, Department], password_ha
 
 
 def _add_budgets(db: AsyncSession, departments: dict[str, Department]) -> None:
-    year = fiscal_year(date.today())
+    year = current_fiscal_year()
     for name, rupees in DEPARTMENTS.items():
         db.add(Budget(department=departments[name], fiscal_year=year, total_paise=rupees * PAISE))
 

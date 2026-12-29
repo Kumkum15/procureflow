@@ -1,6 +1,8 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from app.domain.state_machine import InvalidTransition
+
 
 class AppError(Exception):
     """An expected failure that is safe to show to the user."""
@@ -21,6 +23,20 @@ class NotAuthenticated(AppError):
 class PermissionDenied(AppError):
     status_code = 403
     code = "permission_denied"
+
+
+class NotFound(AppError):
+    status_code = 404
+    code = "not_found"
+
+
+class Conflict(AppError):
+    status_code = 409
+    code = "conflict"
+
+
+async def invalid_transition_handler(request: Request, error: InvalidTransition) -> JSONResponse:
+    return await app_error_handler(request, Conflict(error.message))
 
 
 async def app_error_handler(_: Request, error: AppError) -> JSONResponse:

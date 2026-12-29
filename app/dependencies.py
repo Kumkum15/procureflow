@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, Query, Request
+from fastapi import Depends, Path, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
@@ -19,6 +19,8 @@ CSRF_HEADER = "X-CSRF-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 Db = Annotated[AsyncSession, Depends(get_db)]
+# The upper limit is the largest PostgreSQL integer; beyond it the query itself would fail.
+PathId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 
 async def get_current_user(request: Request, db: Db) -> User:
@@ -52,7 +54,7 @@ def require_roles(*allowed: Role) -> Callable[[User], Awaitable[User]]:
 @dataclass(frozen=True)
 class Pagination:
     limit: Annotated[int, Query(ge=1, le=100)] = 20
-    offset: Annotated[int, Query(ge=0)] = 0
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0
 
 
 PageParams = Annotated[Pagination, Depends()]

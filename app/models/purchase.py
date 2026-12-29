@@ -3,9 +3,10 @@ from typing import Any
 
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.domain.enums import Category, Decision, RequestStatus
+from app.domain.state_machine import check_transition
 from app.models.base import Base, CreatedAt, enum_column
 from app.models.organisation import Department, User
 from app.models.supplier import Supplier, SupplierQuote
@@ -46,6 +47,12 @@ class PurchaseRequest(CreatedAt, Base):
     recommendation: Mapped["Recommendation | None"] = relationship(back_populates="request")
     decision: Mapped["ApprovalDecision | None"] = relationship(back_populates="request")
     purchase_order: Mapped["PurchaseOrder | None"] = relationship(back_populates="request")
+
+    @validates("status")
+    def _check_status_change(self, _: str, target: RequestStatus) -> RequestStatus:
+        """Runs on every assignment, so no code path can skip the state machine."""
+        check_transition(self.status, target)
+        return target
 
 
 class Recommendation(CreatedAt, Base):

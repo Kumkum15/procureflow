@@ -4,10 +4,11 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from redis.asyncio import Redis
 
-from app.api import auth, budgets, health
+from app.api import auth, budgets, health, purchase_orders, requests, suppliers
 from app.config import get_settings
 from app.db import engine
-from app.errors import AppError, app_error_handler
+from app.domain.state_machine import InvalidTransition
+from app.errors import AppError, app_error_handler, invalid_transition_handler
 
 
 @asynccontextmanager
@@ -20,8 +21,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="ProcureFlow", lifespan=lifespan)
 app.add_exception_handler(AppError, app_error_handler)
+app.add_exception_handler(InvalidTransition, invalid_transition_handler)
 
 api = APIRouter(prefix="/api/v1")
-for module in (health, auth, budgets):
+for module in (health, auth, budgets, suppliers, requests, purchase_orders):
     api.include_router(module.router)
 app.include_router(api)

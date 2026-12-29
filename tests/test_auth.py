@@ -126,3 +126,8 @@ async def test_logins_are_audited(client: AsyncClient, db: AsyncSession) -> None
 
 async def test_token_lifetime_is_short() -> None:
     assert get_settings().access_token_minutes <= 60
+
+
+async def test_null_character_in_email_is_rejected(client: AsyncClient) -> None:
+    body = {"email": "a\x00b@example.com", "password": PASSWORD}
+    assert (await client.post(LOGIN, json=body)).status_code == 422
