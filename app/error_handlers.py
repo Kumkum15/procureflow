@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.domain.state_machine import InvalidTransition
-from app.errors import AppError, Conflict
+from app.errors import AppError, Conflict, TooManyRequests
 from app.web.errors import error_page, is_web_page
 
 
@@ -17,6 +17,13 @@ def add_error_handlers(app: FastAPI) -> None:
 
 
 async def _app_error(request: Request, error: AppError) -> Response:
+    response = _describe(request, error)
+    if isinstance(error, TooManyRequests):
+        response.headers["Retry-After"] = str(error.retry_after_seconds)
+    return response
+
+
+def _describe(request: Request, error: AppError) -> Response:
     if is_web_page(request):
         return error_page(request, error.status_code, error.message)
     return JSONResponse(

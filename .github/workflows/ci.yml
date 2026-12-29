@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Throwaway values: CI never needs a real secret, because tests use the mock LLM.
+      - name: Create .env
+        run: sed "s/change-me/$(openssl rand -hex 32)/" .env.example > .env
+
+      - name: Build
+        run: docker compose build test
+
+      - name: Lint
+        run: docker compose run --rm --no-deps test sh -c "ruff check --no-cache . && ruff format --no-cache --check ."
+
+      - name: Check that requirements.txt matches uv.lock
+        run: |
+          docker compose run --rm --no-deps -T test uv export --frozen --no-dev --no-hashes --no-annotate -q > exported.txt
+          diff <(grep -v '^#' exported.txt) <(grep -v '^#' requirements.txt)
+
+      - name: Test
+        run: docker compose run --rm test
+
+      - name: Production image builds
+        run: docker build --target prod .

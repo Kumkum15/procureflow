@@ -9,11 +9,12 @@ from app.api.audit_logs import Admin
 from app.api.budgets import BudgetViewer
 from app.api.invoices import Finance, InvoiceViewer
 from app.api.requests import Approver, Requester
-from app.dependencies import CurrentUser, Db, PageParams, PathId, Queue
+from app.dependencies import CurrentUser, Db, PageParams, PathId, Redis
 from app.domain.enums import Role
 from app.errors import PermissionDenied
 from app.models import PurchaseRequest, User
 from app.queue import enqueue_advance
+from app.rate_limit import limit_login
 from app.schemas.audit import AuditLogOut
 from app.schemas.auth import LoginInput
 from app.schemas.budget import BudgetOut
@@ -51,7 +52,10 @@ async def login_page(request: Request) -> Response:
 
 
 @router.post("/login", dependencies=[Depends(require_htmx)])
-async def login(credentials: Annotated[LoginInput, Form()], db: Db) -> Response:
+async def login(
+    request: Request, credentials: Annotated[LoginInput, Form()], db: Db, redis: Redis
+) -> Response:
+    await limit_login(redis, request, credentials.email)
     user = await authenticate(db, credentials.email, credentials.password)
     response = redirect("/requests")
     start_session(response, user)
@@ -80,10 +84,10 @@ async def request_list(request: Request, user: CurrentUser, db: Db, page: PagePa
 
 @router.post("/requests")
 async def create_request(
-    form: Annotated[RequestInput, Form()], user: Requester, db: Db, queue: Queue
+    form: Annotated[RequestInput, Form()], user: Requester, db: Db, redis: Redis
 ) -> Response:
     created = await requests.create_request(db, user, form.text)
-    await enqueue_advance(queue, created.id)
+    await enqueue_advance(redis, created.id)
     return redirect(f"/requests/{created.id}")
 
 
@@ -102,10 +106,10 @@ async def answer(
     form: Annotated[AnswerInput, Form()],
     user: Requester,
     db: Db,
-    queue: Queue,
+    redis: Redis,
 ) -> Response:
     await progress.submit_answer(db, user, request_id, form.answer)
-    await enqueue_advance(queue, request_id)
+    await enqueue_advance(redis, request_id)
     row = await requests.get_request(db, user, request_id)
     return _render_request(request, "_request_panel.html", user, row)
 
@@ -117,10 +121,10 @@ async def decide(
     form: Annotated[DecisionInput, Form()],
     user: Approver,
     db: Db,
-    queue: Queue,
+    redis: Redis,
 ) -> Response:
     await approvals.decide(db, user, request_id, form.decision, form.comment)
-    await enqueue_advance(queue, request_id)
+    await enqueue_advance(redis, request_id)
     row = await requests.get_request(db, user, request_id)
     return _render_request(request, "_request_panel.html", user, row)
 

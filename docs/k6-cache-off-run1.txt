@@ -1,0 +1,38 @@
+﻿Supplier list, cache off, run 1. 20 virtual users for 15s, 500 suppliers, 100 per page.
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1010    65.844271/s
+    checks_succeeded...: 100.00% 1010 out of 1010
+    checks_failed......: 0.00%   0 out of 1010
+
+    ✓ status is 200
+
+    HTTP
+    http_req_duration..............: avg=297.73ms med=279.8ms  p(95)=508.38ms p(99)=639.71ms max=848.19ms
+      { expected_response:true }...: avg=297.73ms med=279.8ms  p(95)=508.38ms p(99)=639.71ms max=848.19ms
+    http_req_failed................: 0.00%  0 out of 1011
+    http_reqs......................: 1011   65.909463/s
+
+    EXECUTION
+    iteration_duration.............: avg=298.36ms med=279.96ms p(95)=508.38ms p(99)=639.71ms max=848.19ms
+    iterations.....................: 1010   65.844271/s
+    vus............................: 20     min=20        max=20
+    vus_max........................: 20     min=20        max=20
+
+    NETWORK
+    data_received..................: 7.4 MB 482 kB/s
+    data_sent......................: 335 kB 22 kB/s
+
+
+

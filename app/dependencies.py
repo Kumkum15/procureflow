@@ -19,12 +19,12 @@ CSRF_HEADER = "X-CSRF-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
-def get_queue(request: Request) -> ArqRedis:
+def get_redis(request: Request) -> ArqRedis:
     return request.app.state.redis
 
 
 Db = Annotated[AsyncSession, Depends(get_db)]
-Queue = Annotated[ArqRedis, Depends(get_queue)]
+Redis = Annotated[ArqRedis, Depends(get_redis)]
 # The upper limit is the largest PostgreSQL integer; beyond it the query itself would fail.
 PathId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 

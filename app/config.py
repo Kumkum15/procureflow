@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     access_token_minutes: int = Field(default=30, ge=1, le=60)
     cookie_secure: bool = True
     seed_demo_password: SecretStr = Field(min_length=12)
+    login_limit_per_minute: int = Field(default=10, ge=1)
+    ai_limit_per_minute: int = Field(default=10, ge=1)
+    cache_enabled: bool = True
     llm_provider: Literal["mock", "openai"] = "mock"
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = "gpt-6-luna"
