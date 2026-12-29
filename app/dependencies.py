@@ -13,9 +13,8 @@ from app.errors import NotAuthenticated, PermissionDenied
 from app.models import User
 from app.security import decode_access_token
 from app.services.auth import get_active_user
+from app.session import ACCESS_COOKIE
 
-ACCESS_COOKIE = "access_token"
-CSRF_COOKIE = "csrf_token"
 CSRF_HEADER = "X-CSRF-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -43,6 +42,7 @@ async def get_current_user(request: Request, db: Db) -> User:
     user = await get_active_user(db, token.user_id)
     if user is None:
         raise NotAuthenticated("Please log in.")
+    request.state.csrf_token = token.csrf_token  # pages put it in their forms
     return user
 
 

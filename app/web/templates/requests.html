@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status, pager %}
+{% block title %}Requests{% endblock %}
+{% block content %}
+<h1>Requests</h1>
+{% if user.role in ("employee", "manager") %}
+<form class="card" method="post" hx-post="/requests" hx-disabled-elt="find button">
+  <label>What do you need?
+    <textarea name="text" rows="3" maxlength="1000" required placeholder="20 laptops under ₹60,000 each, needed in 2 weeks"></textarea>
+  </label>
+  <button>Submit request</button>
+</form>
+{% endif %}
+{% if page["items"] %}
+<div class="scroll"><table>
+  <thead><tr><th>#</th><th>Request</th><th>Requester</th><th>Department</th><th>Status</th><th>Created</th></tr></thead>
+  <tbody>
+  {% for item in page["items"] %}
+  <tr>
+    <td>{{ item.id }}</td>
+    <td><a href="/requests/{{ item.id }}">{{ item.text | truncate(90) }}</a></td>
+    <td>{{ item.requester }}</td>
+    <td>{{ item.department }}</td>
+    <td>{{ status(item.status) }}</td>
+    <td class="nowrap">{{ item.created_at | local_time }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(page) }}
+{% else %}
+<p class="empty">No requests yet.</p>
+{% endif %}
+{% endblock %}

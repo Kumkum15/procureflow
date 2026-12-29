@@ -2,9 +2,10 @@ from typing import Any
 
 from sqlalchemy import ForeignKey, Index, String
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAt
+from app.models.organisation import User
 
 
 class AuditLog(CreatedAt, Base):
@@ -20,3 +21,5 @@ class AuditLog(CreatedAt, Base):
     entity_type: Mapped[str] = mapped_column(String(50))
     entity_id: Mapped[int | None]
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+
+    actor: Mapped[User | None] = relationship()

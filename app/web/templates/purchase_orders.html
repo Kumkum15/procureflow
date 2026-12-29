@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager %}
+{% block title %}Purchase orders{% endblock %}
+{% block content %}
+<h1>Purchase orders</h1>
+{% if page["items"] %}
+<div class="scroll"><table>
+  <thead><tr><th>PO number</th><th>Supplier</th><th class="num">Quantity</th><th class="num">Unit price</th><th class="num">Total</th><th>Created</th></tr></thead>
+  <tbody>
+  {% for order in page["items"] %}
+  <tr>
+    <td><a href="/purchase-orders/{{ order.id }}">{{ order.po_number }}</a></td>
+    <td>{{ order.supplier }}</td>
+    <td class="num">{{ order.quantity }}</td>
+    <td class="num">{{ order.unit_price_paise | rupees }}</td>
+    <td class="num">{{ order.total_paise | rupees }}</td>
+    <td class="nowrap">{{ order.created_at | local_time }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(page) }}
+{% else %}
+<p class="empty">No purchase orders yet. One is created when a manager approves a request.</p>
+{% endif %}
+{% endblock %}

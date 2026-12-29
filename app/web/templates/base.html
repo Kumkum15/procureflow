@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"allowEval": false, "includeIndicatorStyles": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "[45]..", "swap": true, "error": true}]}'>
+  <title>{% block title %}{% endblock %} · ProcureFlow</title>
+  <link rel="icon" href="/static/icon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx-2.0.8.min.js" defer></script>
+</head>
+<body{% if csrf_token %} hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'{% endif %}>
+  <header class="topbar">
+    <a class="brand" href="/requests">ProcureFlow</a>
+    {% if user %}
+    <nav aria-label="Main">
+      {% set links = [("/requests", "Requests"), ("/purchase-orders", "Purchase orders")] %}
+      {% if user.role in ("finance", "admin") %}{% set links = links + [("/invoices", "Invoices")] %}{% endif %}
+      {% if user.role != "employee" %}{% set links = links + [("/budgets", "Budgets")] %}{% endif %}
+      {% if user.role == "admin" %}{% set links = links + [("/audit-logs", "Audit log")] %}{% endif %}
+      {% for path, name in links %}
+      <a href="{{ path }}"{% if request.url.path.startswith(path) %} aria-current="page"{% endif %}>{{ name }}</a>
+      {% endfor %}
+    </nav>
+    <div class="account">
+      <span>{{ user.full_name }} <small>{{ user.role | label }}</small></span>
+      <form method="post" hx-post="/logout"><button class="quiet">Log out</button></form>
+    </div>
+    {% endif %}
+  </header>
+  <main>
+    <div id="flash" aria-live="polite"></div>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="muted">Entries can be added but never changed or deleted.</p>
+<div class="scroll"><table>
+  <thead><tr><th>When</th><th>Who</th><th>Action</th><th>On</th><th>Details</th></tr></thead>
+  <tbody>
+  {% for log in page["items"] %}
+  <tr>
+    <td class="nowrap">{{ log.created_at | local_time }}</td>
+    <td>{{ log.actor or "System" }}</td>
+    <td>{{ log.action | label }}</td>
+    <td>{{ log.entity_type | label }}{% if log.entity_id %} {{ log.entity_id }}{% endif %}</td>
+    <td>{% for name, value in log.details | readable %}<div><span class="muted">{{ name }}:</span> {{ value }}</div>{% endfor %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(page) }}
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Request {{ item.id }}{% endblock %}
+{% block content %}
+<p><a href="/requests">All requests</a></p>
+{% include "_request_panel.html" %}
+{% endblock %}

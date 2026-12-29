@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager %}
+{% block title %}Budgets{% endblock %}
+{% block content %}
+<h1>Budgets</h1>
+<div class="scroll"><table>
+  <thead><tr><th>Department</th><th>Fiscal year</th><th class="num">Total</th><th class="num">Reserved</th><th class="num">Available</th></tr></thead>
+  <tbody>
+  {% for budget in page["items"] %}
+  <tr><td>{{ budget.department }}</td><td>{{ budget.fiscal_year }}–{{ (budget.fiscal_year + 1) % 100 }}</td><td class="num">{{ budget.total_paise | rupees }}</td><td class="num">{{ budget.reserved_paise | rupees }}</td><td class="num"><strong>{{ budget.available_paise | rupees }}</strong></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(page) }}
+{% endblock %}

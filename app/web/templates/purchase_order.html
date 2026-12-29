@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import invoice_table %}
+{% block title %}{{ order.po_number }}{% endblock %}
+{% block content %}
+<p><a href="/purchase-orders">All purchase orders</a></p>
+<h1>{{ order.po_number }}</h1>
+<dl class="facts">
+  <div><dt>Supplier</dt><dd>{{ order.supplier }}</dd></div>
+  <div><dt>Quantity</dt><dd>{{ order.quantity }}</dd></div>
+  <div><dt>Unit price</dt><dd>{{ order.unit_price_paise | rupees }}</dd></div>
+  <div><dt>Total</dt><dd>{{ order.total_paise | rupees }}</dd></div>
+</dl>
+<p><a href="/requests/{{ order.request_id }}">Open request {{ order.request_id }}</a></p>
+
+{% if suppliers %}
+<form class="card" method="post" hx-post="/purchase-orders/{{ order.id }}/invoices" hx-disabled-elt="find button">
+  <h2>Enter an invoice</h2>
+  <p class="muted">Type what is printed on the invoice. Any difference from this PO will be flagged.</p>
+  <div class="grid">
+    <label>Invoice number <input name="invoice_number" maxlength="50" required></label>
+    <label>Supplier
+      <select name="supplier_id" required>
+        <option value="">Choose a supplier</option>
+        {% for supplier in suppliers %}<option value="{{ supplier.id }}">{{ supplier.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Quantity <input name="quantity" type="number" min="1" required></label>
+    <label>Unit price (₹) <input name="unit_price" inputmode="decimal" required></label>
+    <label>Total (₹) <input name="total" inputmode="decimal" required></label>
+  </div>
+  <button>Match invoice</button>
+</form>
+{% endif %}
+{% if page %}
+<h2>Invoices for this PO</h2>
+{% if page["items"] %}{{ invoice_table(page) }}{% else %}<p class="empty">No invoices yet.</p>{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,8 +1,11 @@
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.models import AuditLog
+from app.services.pagination import count_rows
 
 
 def record(
@@ -24,3 +27,15 @@ def record(
             details=details or {},
         )
     )
+
+
+async def list_logs(db: AsyncSession, limit: int, offset: int) -> tuple[list[AuditLog], int]:
+    query = select(AuditLog)
+    total = await count_rows(db, query)
+    rows = await db.scalars(
+        query.options(joinedload(AuditLog.actor))
+        .order_by(AuditLog.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(rows), total

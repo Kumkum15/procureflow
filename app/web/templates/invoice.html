@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status %}
+{% block title %}Invoice {{ invoice.invoice_number }}{% endblock %}
+{% block content %}
+<p><a href="/invoices">All invoices</a></p>
+<h1>Invoice {{ invoice.invoice_number }} {{ status(invoice.status) }}</h1>
+<dl class="facts">
+  <div><dt>Supplier</dt><dd>{{ invoice.supplier }}</dd></div>
+  <div><dt>Quantity</dt><dd>{{ invoice.quantity }}</dd></div>
+  <div><dt>Unit price</dt><dd>{{ invoice.unit_price_paise | rupees }}</dd></div>
+  <div><dt>Total</dt><dd>{{ invoice.total_paise | rupees }}</dd></div>
+</dl>
+{% if invoice.mismatches %}
+<h2>Differences from {{ invoice.po_number }}</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Check</th><th>Expected</th><th>On the invoice</th></tr></thead>
+  <tbody>{% for item in invoice.mismatches %}<tr><td>{{ item.type | label }}</td><td>{{ item.expected }}</td><td><strong>{{ item.actual }}</strong></td></tr>{% endfor %}</tbody>
+</table></div>
+{% if invoice.duplicate_of_id %}<p><a href="/invoices/{{ invoice.duplicate_of_id }}">Open the first invoice with this number</a></p>{% endif %}
+{% else %}
+<p>Everything matches {{ invoice.po_number }}.</p>
+{% endif %}
+<p><a href="/purchase-orders/{{ invoice.purchase_order_id }}">Open {{ invoice.po_number }}</a></p>
+{% endblock %}

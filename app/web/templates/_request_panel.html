@@ -1,0 +1,90 @@
+{% from "_macros.html" import status %}
+{% set polling = {"processing": "1s", "pending_approval": None if can_decide else "5s"}.get(item.status) %}
+<div id="panel"{% if polling %} hx-get="/requests/{{ item.id }}" hx-trigger="every {{ polling }}" hx-swap="outerHTML"{% endif %}>
+  <h1>Request {{ item.id }} {{ status(item.status) }}</h1>
+  <blockquote>{{ item.text }}</blockquote>
+  <p class="muted">{{ item.requester }}, {{ item.department }}, {{ item.created_at | local_time }}</p>
+
+  {% if item.status == "processing" %}
+  {% set steps = ["reading_request", "comparing_suppliers", "writing_explanation"] %}
+  {% set current = steps.index(item.progress_step) if item.progress_step in steps else -1 %}
+  <ol class="steps card">
+    {% for step in steps %}
+    <li class="{{ 'done' if loop.index0 < current else 'now' if loop.index0 == current else '' }}">{{ step | label }}{% if loop.index0 == current %}…{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+
+  {% if item.failure_reason %}<p class="flash">{{ item.failure_reason }}</p>{% endif %}
+
+  {% if item.status == "needs_info" %}
+  <section class="card">
+    <h2>{{ item.question }}</h2>
+    {% if is_requester %}
+    <form method="post" hx-post="/requests/{{ item.id }}/answer" hx-target="#panel" hx-swap="outerHTML" hx-disabled-elt="find button">
+      <label>Your answer <input name="answer" maxlength="1000" required></label>
+      <button>Send answer</button>
+    </form>
+    {% else %}<p>Waiting for {{ item.requester }} to answer.</p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if item.category or item.quantity %}
+  <dl class="facts">
+    <div><dt>Item</dt><dd>{{ item.category | label if item.category else "Not known" }}</dd></div>
+    <div><dt>Quantity</dt><dd>{{ item.quantity or "Not known" }}</dd></div>
+    <div><dt>Highest unit price</dt><dd>{{ item.max_unit_price_paise | rupees if item.max_unit_price_paise else "No limit" }}</dd></div>
+    <div><dt>Needed within</dt><dd>{{ item.needed_within_days ~ " days" if item.needed_within_days else "No deadline" }}</dd></div>
+  </dl>
+  {% endif %}
+
+  {% if item.recommendation %}
+  {% set rec = item.recommendation %}
+  <section class="card">
+    <h2>Recommended: {{ rec.supplier }}</h2>
+    <p class="total">{{ rec.total_paise | rupees }}</p>
+    <p>{{ rec.quantity }} × {{ rec.product }} at {{ rec.unit_price_paise | rupees }}, delivered in {{ rec.delivery_days }} days.
+       Alternative: {{ rec.alternative_supplier or "none" }}.</p>
+    <p>{{ rec.explanation }} <small class="muted">Written by AI. The scores and totals are calculated by the app.</small></p>
+    {% if rec.risks %}
+    <h3>Risks</h3>
+    <ul class="risks">{% for risk in rec.risks %}<li>{{ risk }}</li>{% endfor %}</ul>
+    {% endif %}
+    <h3>Supplier scores</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Supplier</th><th class="num">Unit price</th><th class="num">Days</th><th class="num">Price 50%</th><th class="num">Delivery 30%</th><th class="num">Rating 20%</th><th class="num">Score</th></tr></thead>
+      <tbody>
+      {% for score in rec.scores %}
+      <tr><td>{{ score.supplier }}</td><td class="num">{{ score.unit_price_paise | rupees }}</td><td class="num">{{ score.delivery_days }}</td><td class="num">{{ score.price_score }}</td><td class="num">{{ score.delivery_score }}</td><td class="num">{{ score.rating_score }}</td><td class="num"><strong>{{ score.total_score }}</strong></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if item.status == "pending_approval" %}
+  {% if can_decide %}
+  <form class="card" method="post" hx-post="/requests/{{ item.id }}/decision" hx-target="#panel" hx-swap="outerHTML" hx-disabled-elt="find button">
+    <h2>Your decision</h2>
+    <label>Comment <textarea name="comment" rows="2" maxlength="1000" required></textarea></label>
+    <div class="actions">
+      <button name="decision" value="approved">Approve and create PO</button>
+      <button name="decision" value="rejected" class="danger">Reject</button>
+    </div>
+  </form>
+  {% elif user.role == "manager" %}
+  <p class="muted">This is your own request, so another manager must decide.</p>
+  {% else %}
+  <p class="muted">Waiting for a manager in {{ item.department }}.</p>
+  {% endif %}
+  {% endif %}
+
+  {% if item.decision %}
+  <section class="card">
+    <h2>{{ item.decision.decision | label }} by {{ item.decision.manager }}</h2>
+    <p>{{ item.decision.comment }}</p>
+    <p class="muted">{{ item.decision.created_at | local_time }}</p>
+    {% if item.purchase_order_id %}<p><a href="/purchase-orders/{{ item.purchase_order_id }}">Open purchase order</a></p>{% endif %}
+  </section>
+  {% endif %}
+</div>

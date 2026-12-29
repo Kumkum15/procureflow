@@ -1,0 +1,30 @@
+{% macro status(value) %}<span class="status {{ value }}">{{ value | label }}</span>{% endmacro %}
+
+{% macro pager(page) %}
+{% if page.total > page.limit %}
+<nav class="pager" aria-label="Pages">
+  {% if page.offset > 0 %}<a href="?limit={{ page.limit }}&offset={{ [page.offset - page.limit, 0] | max }}">Newer</a>{% endif %}
+  <span>{{ page.offset + 1 }}–{{ page.offset + page["items"] | length }} of {{ page.total }}</span>
+  {% if page.offset + page.limit < page.total %}<a href="?limit={{ page.limit }}&offset={{ page.offset + page.limit }}">Older</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
+{% macro invoice_table(page) %}
+<div class="scroll"><table>
+  <thead><tr><th>Invoice</th><th>PO</th><th>Supplier</th><th class="num">Total</th><th>Result</th><th>Differences</th></tr></thead>
+  <tbody>
+  {% for invoice in page["items"] %}
+  <tr>
+    <td><a href="/invoices/{{ invoice.id }}">{{ invoice.invoice_number }}</a></td>
+    <td><a href="/purchase-orders/{{ invoice.purchase_order_id }}">{{ invoice.po_number }}</a></td>
+    <td>{{ invoice.supplier }}</td>
+    <td class="num">{{ invoice.total_paise | rupees }}</td>
+    <td>{{ status(invoice.status) }}</td>
+    <td>{% for item in invoice.mismatches %}{{ item.type | label }}{% if not loop.last %}, {% endif %}{% else %}None{% endfor %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(page) }}
+{% endmacro %}
