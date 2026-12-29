@@ -2,15 +2,15 @@
 
 from dataclasses import dataclass
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import RequestStatus
+from app.domain.enums import ProgressStep, RequestStatus
 from app.domain.policy import PolicyInput, find_risks, order_limit_error, supplier_allowed
 from app.domain.scoring import Need, ScoredOffer, meets_need, rank_offers
 from app.models import PurchaseRequest, Recommendation
 from app.services import audit
 from app.services.budgets import get_current_budget
+from app.services.progress import lock_request
 from app.services.suppliers import load_offers
 
 
@@ -58,8 +58,11 @@ async def analyse_request(db: AsyncSession, request: PurchaseRequest) -> Analysi
 async def save_recommendation(
     db: AsyncSession, request_id: int, analysis: Analysis, explanation: str
 ) -> None:
-    request = await _lock_request(db, request_id)
+    request = await lock_request(db, request_id)
+    if request.status != RequestStatus.PROCESSING:
+        return  # an earlier run of this step already saved the result
     request.status = RequestStatus.PENDING_APPROVAL
+    request.progress_step = ProgressStep.WAITING_FOR_MANAGER
     best, alternative = analysis.best.offer, analysis.alternative
     db.add(
         Recommendation(
@@ -88,8 +91,11 @@ async def save_recommendation(
 
 
 async def fail_request(db: AsyncSession, request_id: int, reason: str) -> None:
-    request = await _lock_request(db, request_id)
+    request = await lock_request(db, request_id)
+    if request.status != RequestStatus.PROCESSING:
+        return  # an earlier run of this step already saved the result
     request.status = RequestStatus.FAILED
+    request.progress_step = None
     request.failure_reason = reason
     audit.record(
         db,
@@ -100,16 +106,6 @@ async def fail_request(db: AsyncSession, request_id: int, reason: str) -> None:
         details={"reason": reason},
     )
     await db.commit()
-
-
-async def _lock_request(db: AsyncSession, request_id: int) -> PurchaseRequest:
-    rows = await db.scalars(
-        select(PurchaseRequest)
-        .where(PurchaseRequest.id == request_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    return rows.one()
 
 
 def _score_row(scored: ScoredOffer) -> dict[str, str | int]:

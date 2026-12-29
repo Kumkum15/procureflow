@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
 
+from arq.connections import ArqRedis
 from fastapi import Depends, Path, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +19,13 @@ CSRF_COOKIE = "csrf_token"
 CSRF_HEADER = "X-CSRF-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
+
+def get_queue(request: Request) -> ArqRedis:
+    return request.app.state.redis
+
+
 Db = Annotated[AsyncSession, Depends(get_db)]
+Queue = Annotated[ArqRedis, Depends(get_queue)]
 # The upper limit is the largest PostgreSQL integer; beyond it the query itself would fail.
 PathId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 

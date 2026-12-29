@@ -24,6 +24,9 @@ class RequestStatus(StrEnum):
     FAILED = "failed"
 
 
+DECIDED = frozenset({RequestStatus.APPROVED, RequestStatus.REJECTED})
+
+
 class Decision(StrEnum):
     APPROVED = "approved"
     REJECTED = "rejected"
@@ -40,3 +43,10 @@ class MismatchType(StrEnum):
     UNIT_PRICE = "unit_price"
     TOTAL = "total"
     DUPLICATE_NUMBER = "duplicate_number"
+
+
+class ProgressStep(StrEnum):
+    READING_REQUEST = "reading_request"
+    COMPARING_SUPPLIERS = "comparing_suppliers"
+    WRITING_EXPLANATION = "writing_explanation"
+    WAITING_FOR_MANAGER = "waiting_for_manager"

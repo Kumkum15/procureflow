@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 
 import psycopg
@@ -9,13 +10,16 @@ from psycopg import sql
 from sqlalchemy import make_url, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent.checkpoints import create_tables
 from app.config import get_settings
 from app.db import SessionLocal
 from app.main import app
 from app.models import Base, User
+from app.queue import create_queue
 from app.seed import seed
 
 PASSWORD = "test-password-123"
+CHECKPOINT_TABLES = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
 Login = Callable[[str], Awaitable[AsyncClient]]
 
 
@@ -33,6 +37,7 @@ def migrated_database() -> Iterator[None]:
         connection.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
         connection.execute(sql.SQL("CREATE DATABASE {}").format(name))
     command.upgrade(Config("alembic.ini"), "head")
+    asyncio.run(create_tables())
     yield
 
 
@@ -41,11 +46,16 @@ async def seeded_data(migrated_database: None) -> AsyncIterator[None]:
     async with SessionLocal() as db:
         await _clear_tables(db)
         await seed(db, PASSWORD)
+    queue = create_queue()
+    await queue.flushdb()
+    await queue.aclose()
     yield
 
 
 async def _clear_tables(db: AsyncSession) -> None:
-    tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
+    names = [table.name for table in Base.metadata.sorted_tables]
+    names += [f"langgraph.{name}" for name in CHECKPOINT_TABLES]
+    tables = ", ".join(names)
     # Superuser-only switch that disables triggers, needed to clear the append-only audit log.
     await db.execute(text("SET LOCAL session_replication_role = replica"))
     await db.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))

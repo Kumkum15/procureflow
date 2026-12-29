@@ -2,18 +2,17 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
-from redis.asyncio import Redis
 
 from app.api import auth, budgets, health, purchase_orders, requests, suppliers
-from app.config import get_settings
 from app.db import engine
 from app.domain.state_machine import InvalidTransition
 from app.errors import AppError, app_error_handler, invalid_transition_handler
+from app.queue import create_queue
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    app.state.redis = Redis.from_url(get_settings().redis_url, decode_responses=True)
+    app.state.redis = create_queue()
     yield
     await app.state.redis.aclose()
     await engine.dispose()

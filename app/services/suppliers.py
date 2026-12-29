@@ -69,3 +69,10 @@ async def load_offers(db: AsyncSession, category: Category) -> list[Offer]:
         )
         for quote, supplier in rows
     ]
+
+
+async def load_notes(db: AsyncSession, quote_ids: list[int]) -> dict[int, str]:
+    rows = await db.execute(
+        select(SupplierQuote.id, SupplierQuote.notes).where(SupplierQuote.id.in_(quote_ids))
+    )
+    return {quote_id: notes for quote_id, notes in rows}

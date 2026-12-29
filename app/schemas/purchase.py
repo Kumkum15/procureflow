@@ -18,6 +18,12 @@ class RequestState(BaseModel):
     status: RequestStatus
 
 
+class AnswerInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answer: FreeText
+
+
 class DecisionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
