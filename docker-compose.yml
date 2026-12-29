@@ -4,7 +4,6 @@ x-app: &app
   build:
     context: .
     target: dev
-  image: procureflow-dev
   env_file: .env
   environment: &app-env
     DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
@@ -48,6 +47,12 @@ services:
     <<: *app
     ports:
       - "127.0.0.1:8000:8000"
+    # Lets "docker compose up --wait" return only when the app can really answer.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/api/v1/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

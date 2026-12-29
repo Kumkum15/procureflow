@@ -25,7 +25,7 @@ Any other change is refused.
 ## Agent graph
 
     extract (LLM) -> ask_question [interrupt] -> extract, when something essential is missing
-    extract -> compare_quotes -> check_budget_and_policy -> explain (LLM)
+    extract -> analyse (quotes, budget, policy) -> explain (LLM)
             -> save_recommendation -> wait_for_manager [interrupt] -> finish
 
 ## Decisions
