@@ -43,6 +43,18 @@ flowchart TD
     explain -.->|"unusable answer"| fail
 ```
 
+### Who can do what
+
+| Role | Can |
+|---|---|
+| Employee | Create requests, answer the agent's question, see their own requests and POs |
+| Manager | Create requests, see their department's requests, POs and budget, and approve or reject its requests, but never their own |
+| Finance | See all requests, POs and budgets, and enter invoices |
+| Admin | See everything, including the audit log, and change supplier quotes. Cannot approve requests. |
+
+**Stack:** Python 3.12, FastAPI, Pydantic 2, SQLAlchemy 2, Alembic, PostgreSQL 17, Redis 7, arq,
+LangGraph, Jinja2, HTMX, pytest, k6, Docker Compose and GitHub Actions.
+
 ## Run it
 
 You need Docker with Docker Compose, and Git. You do not need Python or an API key.
@@ -121,21 +133,44 @@ OPENAI_API_KEY=your-key
 
 A request normally makes two API calls, or three if the agent asks a question.
 
-## Tests
+## Test results
+
+**326 tests pass** ([full output](docs/test-results.txt)). They use a real PostgreSQL and Redis,
+always use the mock, and need no key. Run them with:
 
 ```
 docker compose run --rm test
 ```
 
-The tests use a real PostgreSQL and Redis, always use the mock, and need no key. They cover:
+| Area | Tests | Examples |
+|---|---|---|
+| Web pages and access | 60 | Every non-public endpoint needs a login, and every change needs a CSRF token |
+| Business rules | 64 | Every status change, scoring, policy limits, fiscal year |
+| Agent and models | 40 | Invalid output, prompt injection, worker stopped mid-run, restart while waiting for a manager |
+| Invoices and audit log | 42 | Every kind of mismatch, duplicates entered at the same moment |
+| Requests and suppliers | 43 | Who can see what, no N+1 queries |
+| Login, roles and rate limits | 33 | Forged and expired tokens, too many attempts |
+| Approvals and POs | 27 | Two approvals at the same moment, double approval, self-approval, exact budget limit |
+| Cache, database and health | 17 | Stale data never returns, audit log refuses changes |
 
-- **Approvals:** two at the same moment, double approval, self-approval and the exact budget limit
-- **Agent:** invalid model output, prompt injection, a worker stopped mid-run, and a restart while
-  waiting for a manager
-- **Invoices:** every kind of mismatch, and duplicates entered at the same moment
-- **Access:** every non-public endpoint needs a login, and every change needs a CSRF token
+GitHub Actions runs the same tests on every push to `main` and on pull requests.
 
-GitHub Actions runs the same tests on every push.
+## Load test results
+
+k6 measured the supplier list with the Redis cache off and on: 20 virtual users for 15 seconds, 500
+suppliers, 100 per page, on one laptop.
+
+| Cache | Run | Requests/s | Median | p95 |
+|---|---|---|---|---|
+| Off | 1 | 65.9 | 280 ms | 508 ms |
+| Off | 2 | 71.5 | 257 ms | 471 ms |
+| On | 1 | 92.2 | 200 ms | 324 ms |
+| On | 2 | 85.1 | 218 ms | 355 ms |
+
+On average the cache gave about 29% more requests per second and about 31% lower p95 latency. The
+gain is modest because every request still checks the login and loads the user from PostgreSQL.
+These numbers compare the two settings and do not predict production speed.
+[Method and raw output](docs/benchmark.md)
 
 ## Design decisions
 
@@ -144,7 +179,7 @@ GitHub Actions runs the same tests on every push.
 | Approval happens in the API, outside the agent | One transaction locks the request, then the budget, and saves the decision, reservation, PO and audit entry together. The agent resumes only after that commit. |
 | Row locks, backed by database constraints | Two approvals cannot spend the same budget. Even with a bug, a `CHECK` blocks overspending and a unique key blocks a second PO. |
 | Status rules live in the model | Every assignment to `request.status` is checked, so no service can skip the state machine by accident. |
-| Jobs only say "move request 5 forward" | The worker reads the database to decide what to do, so a repeated or late job does no harm. A check every minute finds lost jobs. |
+| Jobs only say "move request 5 forward" | The worker reads the database to decide what to do, so a repeated or late job does no harm. A check every minute picks up requests that have been stuck for three minutes. |
 | Model output is untrusted | It must match a strict Pydantic schema. The app retries once, then fails with a clear message. |
 | Python picks the supplier before the model sees supplier notes | A prompt injection in those notes cannot change the choice. |
 | Money is stored as whole paise | Floats cannot hold every decimal amount exactly. |
@@ -154,11 +189,16 @@ GitHub Actions runs the same tests on every push.
 Supplier scores weight price at 50%, delivery at 30% and rating at 20%. Purchase limits are in
 [`app/domain/policy.py`](app/domain/policy.py).
 
-## Performance
+## Security
 
-With the supplier cache on, the supplier list served about 29% more requests per second, with about
-31% lower p95 latency. This was measured with k6 on one laptop.
-[Method, numbers and limits](docs/benchmark.md)
+- Passwords are hashed with Argon2. Login uses a 30-minute JWT in an HttpOnly cookie.
+- Every change needs a CSRF token that is tied to the login.
+- The role is read from the database on every request, so removing access works immediately.
+- Login is limited to 10 attempts a minute per address and per account, and AI requests to 10 a
+  minute per user.
+- User and supplier text is escaped on every page, and a Content Security Policy allows only the
+  app's own scripts.
+- Secrets are read from `.env`, which Git ignores.
 
 ## Known limits
 
@@ -168,7 +208,8 @@ With the supplier cache on, the supplier list served about 29% more requests per
   demo setup connects as one, so production would need a separate, limited database user.
 - The app checks that an explanation names the chosen supplier. It cannot catch every misleading
   sentence, so managers also see the calculated scores.
-- If Redis is down, login works without rate limits.
+- If Redis is down, logins and new requests are accepted without rate limits, and the agent does not run
+  until Redis and the worker are back.
 - Budget stays reserved after approval. Cancelling a PO is not supported.
 - Each request covers one type of item, and each PO expects one invoice. Amounts are in rupees,
   without GST.
